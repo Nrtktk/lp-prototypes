@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Turnkey | Non-Custodial Wallet Infrastructure | Embedded Wallets & Private Key Management</title>
+<style>
+  /* ========== RESET & BASE ========== */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #09090f;
+    color: #e2e2f0;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  a { text-decoration: none; color: inherit; }
+  img { max-width: 100%; display: block; }
+
+  /* ========== VARIABLES ========== */
+  :root {
+    --purple: #7c5cfc;
+    --pink: #d946ef;
+    --purple-dark: #5b3fd4;
+    --pink-dark: #c026d3;
+    --gradient: linear-gradient(135deg, #7c5cfc 0%, #d946ef 100%);
+    --gradient-subtle: linear-gradient(135deg, rgba(124,92,252,0.12) 0%, rgba(217,70,239,0.12) 100%);
+    --gradient-bg: linear-gradient(180deg, #09090f 0%, #0f0a1a 50%, #09090f 100%);
+    --bg-dark: #09090f;
+    --bg-card: #13131f;
+    --bg-card-hover: #1a1a2e;
+    --border: rgba(124,92,252,0.15);
+    --border-light: rgba(255,255,255,0.06);
+    --text-primary: #f0f0ff;
+    --text-secondary: #a0a0c0;
+    --text-muted: #6b6b8a;
+    --max-width: 1200px;
+    --section-padding: 100px 0;
+  }
+
+  /* ========== TYPOGRAPHY ========== */
+  h1 { font-size: 3.2rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; color: var(--text-primary); }
+  h2 { font-size: 2.4rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.015em; color: var(--text-primary); }
+  h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.35; color: var(--text-primary); }
+  h4 { font-size: 1rem; font-weight: 600; line-height: 1.4; color: var(--text-primary); }
+  p { color: var(--text-secondary); font-size: 1.05rem; line-height: 1.7; }
+
+  .container { max-width: var(--max-width); margin: 0 auto; padding: 0 32px; }
+
+  /* ========== BUTTONS ========== */
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 32px; border-radius: 10px;
+    background: var(--gradient); color: #fff;
+    font-size: 1rem; font-weight: 600;
+    border: none; cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+    box-shadow: 0 4px 24px rgba(124,92,252,0.25);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(124,92,252,0.35); }
+  .btn-secondary {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 32px; border-radius: 10px;
+    background: transparent; color: var(--text-primary);
+    font-size: 1rem; font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.15); cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .btn-secondary:hover { border-color: var(--purple); background: rgba(124,92,252,0.08); }
+
+  /* ========== SCROLL ANIMATIONS ========== */
+  .fade-up {
+    opacity: 0; transform: translateY(30px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .fade-up.visible { opacity: 1; transform: translateY(0); }
+  .fade-up-delay-1 { transition-delay: 0.1s; }
+  .fade-up-delay-2 { transition-delay: 0.2s; }
+  .fade-up-delay-3 { transition-delay: 0.3s; }
+  .fade-up-delay-4 { transition-delay: 0.4s; }
+
+  /* ========== NAVIGATION ========== */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    padding: 16px 0;
+    background: rgba(9,9,15,0.8);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border-light);
+    transition: background 0.3s;
+  }
+  .nav .container { display: flex; align-items: center; justify-content: space-between; }
+  .nav-logo {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 1.3rem; font-weight: 700; color: var(--text-primary);
+  }
+  .nav-logo svg { width: 32px; height: 32px; }
+  .nav-login {
+    padding: 10px 24px; border-radius: 8px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text-primary); font-size: 0.9rem; font-weight: 500;
+    border: 1px solid rgba(255,255,255,0.1);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .nav-login:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); }
+
+  /* ========== HERO ========== */
+  .hero { padding: 140px 0 80px; position: relative; overflow: hidden; }
+  .hero::before {
+    content: ''; position: absolute; top: -200px; right: -200px;
+    width: 700px; height: 700px;
+    background: radial-gradient(circle, rgba(124,92,252,0.15) 0%, rgba(217,70,239,0.08) 40%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero::after {
+    content: ''; position: absolute; bottom: -100px; left: -100px;
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(217,70,239,0.1) 0%, transparent 60%);
+    pointer-events: none;
+  }
+  .hero .container {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: start;
+    position: relative; z-index: 1;
+  }
+  .hero-content { padding-top: 20px; }
+  .hero-content h1 { margin-bottom: 20px; }
+  .hero-content h1 span {
+    background: var(--gradient); -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .hero-content p { font-size: 1.15rem; margin-bottom: 32px; max-width: 520px; }
+  .hero-cta { display: flex; gap: 16px; align-items: center; }
+
+  /* ========== CONTACT FORM ========== */
+  .form-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 36px; position: relative; overflow: hidden;
+  }
+  .form-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--gradient);
+  }
+  .form-card h3 { font-size: 1.5rem; margin-bottom: 8px; }
+  .form-card .form-subtitle { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 24px; line-height: 1.5; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label { display: block; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); margin-bottom: 6px; }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; padding: 12px 14px; border-radius: 8px;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+    color: var(--text-primary); font-size: 0.95rem; font-family: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s; outline: none;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    border-color: var(--purple); box-shadow: 0 0 0 3px rgba(124,92,252,0.15);
+  }
+  .form-group textarea { resize: vertical; min-height: 80px; }
+  .form-group select { cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23a0a0c0' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center;
+  }
+  .form-submit {
+    width: 100%; padding: 14px; border-radius: 10px;
+    background: var(--gradient); color: #fff; font-size: 1rem; font-weight: 600;
+    border: none; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px rgba(124,92,252,0.25);
+  }
+  .form-submit:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(124,92,252,0.35); }
+  .form-footer { text-align: center; margin-top: 14px; font-size: 0.8rem; color: var(--text-muted); }
+  .form-footer a { color: var(--purple); }
+  .form-footer a:hover { text-decoration: underline; }
+
+  /* ========== LOGO STRIP ========== */
+  .logos-section { padding: 50px 0; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light); }
+  .logos-label { text-align: center; font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 32px; }
+  .logos-track {
+    display: flex; gap: 48px; align-items: center;
+    animation: scroll-logos 30s linear infinite; width: max-content;
+  }
+  .logos-track .logo-item { font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.3); white-space: nowrap; flex-shrink: 0; letter-spacing: 0.02em; }
+  @keyframes scroll-logos { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+  .logos-overflow { overflow: hidden; }
+
+  /* ========== STATS ========== */
+  .stats { padding: 70px 0; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+  .stat-item { text-align: center; }
+  .stat-number {
+    font-size: 3rem; font-weight: 800; letter-spacing: -0.02em;
+    background: var(--gradient); -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent; background-clip: text;
+    line-height: 1.1; margin-bottom: 6px;
+  }
+  .stat-label { font-size: 0.95rem; color: var(--text-secondary); }
+
+  /* ========== SECTION HEADER (reused) ========== */
+  .section-header { text-align: center; max-width: 700px; margin: 0 auto 60px; }
+  .section-header h2 { margin-bottom: 16px; }
+  .section-header p { font-size: 1.1rem; }
+
+  /* ========== WHAT IS TURNKEY ========== */
+  .what-section { padding: var(--section-padding); }
+  .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 14px;
+    padding: 32px; transition: border-color 0.3s, transform 0.3s, box-shadow 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .card:hover { border-color: var(--border); transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+  .card-icon {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: var(--gradient-subtle);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px; color: var(--purple);
+  }
+  .card h3 { margin-bottom: 12px; }
+  .card p { font-size: 0.95rem; line-height: 1.65; }
+
+  /* ========== CTA BANNERS ========== */
+  .cta-banner { padding: 80px 0; position: relative; overflow: hidden; }
+  .cta-banner-inner {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 60px 40px; text-align: center; position: relative; overflow: hidden;
+  }
+  .cta-banner-inner::before {
+    content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 500px; height: 300px;
+    background: radial-gradient(ellipse, rgba(124,92,252,0.1) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .cta-banner-inner h2 { margin-bottom: 14px; font-size: 2rem; position: relative; }
+  .cta-banner-inner p { margin-bottom: 28px; max-width: 550px; margin-left: auto; margin-right: auto; position: relative; }
+  .cta-banner-inner .btn-primary { position: relative; }
+
+  /* ========== WHY TURNKEY — SLIDE 9 ROW DESIGN ========== */
+  .why-section { padding: var(--section-padding); }
+  .why-rows { display: flex; flex-direction: column; gap: 16px; }
+  .why-row {
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 14px;
+    padding: 32px 40px;
+    display: grid; grid-template-columns: 1fr auto 1.4fr; gap: 0; align-items: center;
+    transition: border-color 0.3s;
+  }
+  .why-row:hover { border-color: var(--border); }
+  .why-row-left { display: flex; align-items: center; gap: 20px; }
+  .why-row-icon {
+    width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0;
+    background: var(--gradient-subtle);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--purple);
+  }
+  .why-row-text {}
+  .why-row-category {
+    font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--purple); margin-bottom: 4px;
+  }
+  .why-row-title { font-size: 1.35rem; font-weight: 700; color: var(--text-primary); }
+  .why-row-divider {
+    width: 1px; height: 60px; background: var(--border);
+    margin: 0 36px;
+  }
+  .why-row-desc { font-size: 0.95rem; line-height: 1.65; color: var(--text-secondary); }
+
+  /* ========== PRODUCTS CAROUSEL ========== */
+  .products-section { padding: var(--section-padding); }
+  .carousel-wrapper { position: relative; overflow: hidden; }
+  .carousel-track {
+    display: flex; transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .carousel-slide {
+    min-width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+    padding: 0 4px;
+  }
+  .prod-card {
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 16px;
+    padding: 32px; transition: border-color 0.3s, transform 0.3s;
+    display: flex; flex-direction: column;
+  }
+  .prod-card:hover { border-color: var(--border); transform: translateY(-3px); }
+  .prod-card-icon {
+    width: 64px; height: 64px; border-radius: 50%; margin-bottom: 24px;
+    background: radial-gradient(circle at 50% 50%, rgba(124,92,252,0.25) 0%, rgba(217,70,239,0.15) 60%, rgba(9,9,15,0.8) 100%);
+    border: 1px solid rgba(124,92,252,0.2);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--purple);
+  }
+  .prod-card h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 16px; color: var(--text-primary); }
+  .prod-card-label {
+    font-size: 0.78rem; font-weight: 600; color: var(--purple);
+    margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .prod-card-features { list-style: none; flex: 1; }
+  .prod-card-features li {
+    font-size: 0.9rem; line-height: 1.55; color: var(--text-secondary);
+    margin-bottom: 12px; padding-left: 0;
+  }
+  .prod-card-features li strong { color: var(--text-primary); font-weight: 600; }
+
+  /* Carousel controls */
+  .carousel-controls {
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+    margin-top: 36px;
+  }
+  .carousel-btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--bg-card); color: var(--text-secondary);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s;
+  }
+  .carousel-btn:hover { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .carousel-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .carousel-btn:disabled:hover { background: var(--bg-card); color: var(--text-secondary); border-color: var(--border); }
+  .carousel-dots { display: flex; gap: 8px; }
+  .carousel-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,0.15); border: none; cursor: pointer;
+    transition: background 0.3s, transform 0.3s;
+  }
+  .carousel-dot.active { background: var(--purple); transform: scale(1.2); }
+
+  /* ========== CASE STUDIES ========== */
+  .case-studies { padding: var(--section-padding); }
+  .case-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .case-card {
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 14px;
+    padding: 32px; display: flex; flex-direction: column;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .case-card:hover { border-color: var(--border); transform: translateY(-3px); }
+  .case-company { font-size: 1.3rem; font-weight: 700; margin-bottom: 4px; color: var(--text-primary); }
+  .case-product { font-size: 0.82rem; color: var(--purple); font-weight: 600; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .case-card p { font-size: 0.92rem; margin-bottom: 16px; flex: 1; }
+  .case-metrics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .case-metric { padding: 6px 12px; border-radius: 20px; background: var(--gradient-subtle); font-size: 0.78rem; font-weight: 600; color: var(--purple); }
+  .case-quote { font-style: italic; font-size: 0.88rem; color: var(--text-muted); border-left: 2px solid var(--purple); padding-left: 14px; margin-top: auto; }
+
+  /* ========== HOW IT WORKS ========== */
+  .how-section { padding: var(--section-padding); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; position: relative; }
+  .steps::before {
+    content: ''; position: absolute; top: 36px; left: 15%; right: 15%;
+    height: 2px; background: linear-gradient(90deg, transparent, var(--purple), var(--pink), transparent); opacity: 0.3;
+  }
+  .step { text-align: center; position: relative; }
+  .step-number {
+    width: 72px; height: 72px; border-radius: 50%; background: var(--gradient);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; font-weight: 800; color: #fff;
+    margin: 0 auto 24px; position: relative; z-index: 1;
+    box-shadow: 0 4px 20px rgba(124,92,252,0.3);
+  }
+  .step h3 { margin-bottom: 12px; }
+  .step p { font-size: 0.92rem; max-width: 300px; margin: 0 auto; }
+
+  /* ========== WHY TEAMS SWITCH ========== */
+  .switch-section { padding: var(--section-padding); }
+  .switch-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .switch-card {
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 14px;
+    padding: 32px; transition: border-color 0.3s;
+  }
+  .switch-card:hover { border-color: var(--border); }
+  .switch-card h3 { margin-bottom: 20px; font-size: 1.1rem; }
+  .switch-row { margin-bottom: 16px; }
+  .switch-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .switch-label.turnkey-label { color: var(--purple); }
+  .switch-label.others-label { color: var(--text-muted); }
+  .switch-row p { font-size: 0.9rem; line-height: 1.55; }
+
+  /* ========== SECURITY (2x2 cards) ========== */
+  .security-section { padding: var(--section-padding); }
+  .security-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+  .sec-card {
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 14px;
+    padding: 32px; transition: border-color 0.3s, transform 0.3s;
+  }
+  .sec-card:hover { border-color: var(--border); transform: translateY(-2px); }
+  .sec-card .card-icon { margin-bottom: 18px; }
+  .sec-card h3 { margin-bottom: 10px; }
+  .sec-card p { font-size: 0.95rem; }
+
+  /* ========== TESTIMONIALS ========== */
+  .testimonials { padding: var(--section-padding); }
+  .testimonial-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .testimonial-card {
+    background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 14px;
+    padding: 32px; display: flex; flex-direction: column; transition: border-color 0.3s;
+  }
+  .testimonial-card:hover { border-color: var(--border); }
+  .testimonial-quote {
+    font-size: 0.95rem; line-height: 1.7; color: var(--text-secondary);
+    flex: 1; margin-bottom: 24px; position: relative; padding-top: 8px;
+  }
+  .testimonial-quote::before {
+    content: '\201C'; position: absolute; top: -20px; left: -4px;
+    font-size: 3.5rem; color: var(--purple); opacity: 0.3;
+    font-family: Georgia, serif; line-height: 1;
+  }
+  .testimonial-attr { font-size: 0.85rem; color: var(--text-muted); font-weight: 500; }
+  .testimonial-attr strong { color: var(--text-primary); }
+
+  /* ========== FAQ ========== */
+  .faq-section { padding: var(--section-padding); }
+  .faq-list { max-width: 800px; margin: 0 auto; }
+  .faq-item { border-bottom: 1px solid var(--border-light); }
+  .faq-question {
+    width: 100%; padding: 22px 0; background: none; border: none;
+    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; text-align: left;
+    font-size: 1.05rem; font-weight: 600; color: var(--text-primary);
+    font-family: inherit; transition: color 0.2s;
+  }
+  .faq-question:hover { color: var(--purple); }
+  .faq-icon { width: 24px; height: 24px; flex-shrink: 0; margin-left: 16px; transition: transform 0.3s; color: var(--text-muted); }
+  .faq-item.open .faq-icon { transform: rotate(45deg); color: var(--purple); }
+  .faq-answer { max-height: 0; overflow: hidden; transition: max-height 0.4s ease, padding 0.4s ease; }
+  .faq-item.open .faq-answer { max-height: 300px; }
+  .faq-answer p { padding-bottom: 22px; font-size: 0.95rem; line-height: 1.7; }
+
+  /* ========== FINAL CTA ========== */
+  .final-cta { padding: 100px 0; position: relative; overflow: hidden; }
+  .final-cta-inner {
+    text-align: center; position: relative; z-index: 1;
+    padding: 80px 40px; border-radius: 24px;
+    background: linear-gradient(135deg, rgba(124,92,252,0.15) 0%, rgba(217,70,239,0.15) 100%);
+    border: 1px solid var(--border);
+  }
+  .final-cta::before {
+    content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(124,92,252,0.12) 0%, rgba(217,70,239,0.06) 40%, transparent 70%);
+    pointer-events: none;
+  }
+  .final-cta h2 { font-size: 2.6rem; margin-bottom: 16px; }
+  .final-cta p { margin-bottom: 32px; font-size: 1.1rem; max-width: 550px; margin-left: auto; margin-right: auto; }
+
+  /* ========== FOOTER ========== */
+  .footer { padding: 40px 0; border-top: 1px solid var(--border-light); }
+  .footer .container { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
+  .footer-links { display: flex; gap: 24px; }
+  .footer-links a { font-size: 0.85rem; color: var(--text-muted); transition: color 0.2s; }
+  .footer-links a:hover { color: var(--text-primary); }
+  .footer-copy { font-size: 0.85rem; color: var(--text-muted); }
+
+  /* ========== RESPONSIVE ========== */
+  @media (max-width: 1024px) {
+    h1 { font-size: 2.4rem; }
+    h2 { font-size: 2rem; }
+    .hero .container { grid-template-columns: 1fr; gap: 40px; }
+    .hero-content { text-align: center; }
+    .hero-content p { margin: 0 auto 32px; }
+    .hero-cta { justify-content: center; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 24px; }
+    .cards-3, .case-grid, .switch-grid, .testimonial-grid, .steps { grid-template-columns: 1fr; }
+    .security-grid { grid-template-columns: 1fr; }
+    .steps::before { display: none; }
+    .why-row { grid-template-columns: 1fr; gap: 16px; padding: 24px; }
+    .why-row-divider { width: 100%; height: 1px; margin: 0; }
+    .carousel-slide { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    h1 { font-size: 2rem; }
+    h2 { font-size: 1.6rem; }
+    .container { padding: 0 20px; }
+    .form-row { grid-template-columns: 1fr; }
+    .form-card { padding: 24px; }
+    .stats-grid { grid-template-columns: 1fr; }
+    .stat-number { font-size: 2.4rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== NAVIGATION ==================== -->
+<nav class="nav">
+  <div class="container">
+    <a href="https://www.turnkey.com" class="nav-logo" target="_blank">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="32" height="32" rx="8" fill="url(#nav-grad)"/>
+        <path d="M10 16h12M16 10v12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+        <defs><linearGradient id="nav-grad" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#7c5cfc"/><stop offset="1" stop-color="#d946ef"/></linearGradient></defs>
+      </svg>
+      Turnkey
+    </a>
+    <a href="https://app.turnkey.com/dashboard/auth/login?step=1" class="nav-login" target="_blank">Login</a>
+  </div>
+</nav>
+
+<!-- ==================== HERO ==================== -->
+<section class="hero" id="hero">
+  <div class="container">
+    <div class="hero-content fade-up">
+      <h1><span>Non-Custodial Wallet Infrastructure,</span> Built for Scale</h1>
+      <p>Turnkey is private key management made simple. Create wallets, sign transactions, and manage policies through one API &mdash; all secured by trusted hardware. From embedded wallets and AI agent wallets to full wallet-as-a-service, Turnkey powers the most demanding web3 applications.</p>
+      <div class="hero-cta">
+        <a href="#contact-form" class="btn-primary">Talk to Our Team</a>
+      </div>
+    </div>
+    <div class="form-card fade-up fade-up-delay-2" id="contact-form">
+      <h3>Contact Sales</h3>
+      <p class="form-subtitle">Have questions about our wallet infrastructure or ready to get started with Turnkey? Get in touch with our team to discuss your integration.</p>
+      <form onsubmit="event.preventDefault(); alert('Thank you! Our team will be in touch shortly.');">
+        <div class="form-row">
+          <div class="form-group"><label>First name *</label><input type="text" required placeholder="First name"></div>
+          <div class="form-group"><label>Last name *</label><input type="text" required placeholder="Last name"></div>
+        </div>
+        <div class="form-group"><label>Work email *</label><input type="email" required placeholder="you@company.com"></div>
+        <div class="form-group"><label>Company name *</label><input type="text" required placeholder="Company name"></div>
+        <div class="form-group">
+          <label>Company size *</label>
+          <select required>
+            <option value="" disabled selected>Select company size</option>
+            <option>1-10</option><option>11-50</option><option>51-200</option><option>201-500</option><option>501-1000</option><option>1001+</option>
+          </select>
+        </div>
+        <div class="form-group"><label>How can we help?</label><textarea placeholder="Tell us about your project..."></textarea></div>
+        <button type="submit" class="form-submit">Submit</button>
+      </form>
+      <div class="form-footer">For technical support, <a href="https://join.slack.com/t/clubturnkey/shared_invite/zt-3brpu76rn-NC4dYDOtUm7KE3mSKWR0rg" target="_blank">join our Slack community</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== CUSTOMER LOGOS ==================== -->
+<section class="logos-section">
+  <div class="container"><div class="logos-label">Trusted by leading companies</div></div>
+  <div class="logos-overflow">
+    <div class="logos-track" id="logos-track">
+      <span class="logo-item">Polymarket</span><span class="logo-item">Alchemy</span><span class="logo-item">Moonshot</span><span class="logo-item">DIMO</span><span class="logo-item">Infinex</span><span class="logo-item">Bridge</span><span class="logo-item">World</span><span class="logo-item">Rain</span><span class="logo-item">Squads</span><span class="logo-item">Anchorage</span><span class="logo-item">Flutterwave</span><span class="logo-item">Mysten Labs</span>
+      <span class="logo-item">Polymarket</span><span class="logo-item">Alchemy</span><span class="logo-item">Moonshot</span><span class="logo-item">DIMO</span><span class="logo-item">Infinex</span><span class="logo-item">Bridge</span><span class="logo-item">World</span><span class="logo-item">Rain</span><span class="logo-item">Squads</span><span class="logo-item">Anchorage</span><span class="logo-item">Flutterwave</span><span class="logo-item">Mysten Labs</span>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== STATS ==================== -->
+<section class="stats">
+  <div class="container">
+    <div class="stats-grid">
+      <div class="stat-item fade-up"><div class="stat-number" data-target="500" data-suffix="+">0</div><div class="stat-label">Companies Trust Turnkey</div></div>
+      <div class="stat-item fade-up fade-up-delay-1"><div class="stat-number" data-target="1.5" data-suffix="M+" data-decimal="true">0</div><div class="stat-label">User Wallets Created</div></div>
+      <div class="stat-item fade-up fade-up-delay-2"><div class="stat-number" data-target="2000" data-suffix="+" data-comma="true">0</div><div class="stat-label">Transactions Signed Per Second</div></div>
+      <div class="stat-item fade-up fade-up-delay-3"><div class="stat-number" data-target="7" data-suffix=" Min">0</div><div class="stat-label">to Integrate Your Embedded Wallet</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== WHAT IS TURNKEY ==================== -->
+<section class="what-section">
+  <div class="container">
+    <div class="section-header fade-up">
+      <h2>Secure, flexible, and scalable digital wallet infrastructure</h2>
+      <p>From the team that built Coinbase Custody. Turnkey gives you everything you need to build, manage, and scale wallet operations &mdash; for users, businesses, and AI agents &mdash; through one API.</p>
+    </div>
+    <div class="cards-3">
+      <div class="card fade-up">
+        <div class="card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M12 12h.01"/><path d="M17 12h.01"/><path d="M7 12h.01"/></svg></div>
+        <h3>Generate Wallets</h3>
+        <p>Create non-custodial wallets instantly for users, businesses, or AI agents &mdash; at any scale. Support embedded consumer wallets, business wallets, agentic wallets, and wallet-as-a-service deployments with multichain coverage.</p>
+      </div>
+      <div class="card fade-up fade-up-delay-1">
+        <div class="card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>Sign Transactions</h3>
+        <p>Execute and automate transactions across chains with sub-100ms signing latency. Manage the full transaction lifecycle from construction to broadcast, with optional gas sponsorship.</p>
+      </div>
+      <div class="card fade-up fade-up-delay-2">
+        <div class="card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></div>
+        <h3>Manage Policies</h3>
+        <p>Govern private key access with programmable policies and flexible authentication. Set transaction limits, scope user permissions, configure multi-sig approvals, and enforce compliance controls &mdash; all within secure enclaves.</p>
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:48px;" class="fade-up">
+      <a href="#contact-form" class="btn-primary">Get started now</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== WHY TURNKEY (SLIDE 9 ROW DESIGN) ==================== -->
+<section class="why-section">
+  <div class="container">
+    <div class="section-header fade-up">
+      <h2>Why teams choose Turnkey for private key management</h2>
+    </div>
+    <div class="why-rows">
+      <div class="why-row fade-up">
+        <div class="why-row-left">
+          <div class="why-row-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+          <div class="why-row-text">
+            <div class="why-row-category">Security</div>
+            <div class="why-row-title">Secure by design</div>
+          </div>
+        </div>
+        <div class="why-row-divider"></div>
+        <div class="why-row-desc">Secure enclave-based architecture where private keys are never exposed and every operation is independently verifiable. SOC 2 Type II certified with audits from Trail of Bits, Cure53, and Zellic.</div>
+      </div>
+      <div class="why-row fade-up fade-up-delay-1">
+        <div class="why-row-left">
+          <div class="why-row-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></div>
+          <div class="why-row-text">
+            <div class="why-row-category">Flexibility</div>
+            <div class="why-row-title">Modular by default</div>
+          </div>
+        </div>
+        <div class="why-row-divider"></div>
+        <div class="why-row-desc">Composable primitives with flexible policies, wallet hierarchies, and pluggable authentication built for any use case.</div>
+      </div>
+      <div class="why-row fade-up fade-up-delay-2">
+        <div class="why-row-left">
+          <div class="why-row-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+          <div class="why-row-text">
+            <div class="why-row-category">Performance</div>
+            <div class="why-row-title">Built for speed</div>
+          </div>
+        </div>
+        <div class="why-row-divider"></div>
+        <div class="why-row-desc">Sub-100ms signing that&rsquo;s 100x faster than MPC and built to scale horizontally without bottlenecks. 99.9% uptime.</div>
+      </div>
+      <div class="why-row fade-up fade-up-delay-3">
+        <div class="why-row-left">
+          <div class="why-row-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></svg></div>
+          <div class="why-row-text">
+            <div class="why-row-category">Usability</div>
+            <div class="why-row-title">Dev-friendly APIs</div>
+          </div>
+        </div>
+        <div class="why-row-divider"></div>
+        <div class="why-row-desc">High-level abstractions to accelerate development and low-level primitives for full control. Go live in as little as 7 minutes.</div>
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:48px;" class="fade-up">
+      <a href="#contact-form" class="btn-primary">Learn How Turnkey Can Support Your Use Case</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== CTA BANNER #1 (moved after Why Turnkey) ==================== -->
+<section class="cta-banner">
+  <div class="container">
+    <div class="cta-banner-inner fade-up">
+      <h2>Ready to discuss your wallet infrastructure needs?</h2>
+      <p>Our team can help you find the right non-custodial wallet solution for your use case.</p>
+      <a href="#contact-form" class="btn-primary">Contact Sales</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PRODUCTS CAROUSEL (Slide 12-14 Design) ==================== -->
+<section class="products-section">
+  <div class="container">
+    <div class="section-header fade-up">
+      <h2>One platform for every wallet use case</h2>
+      <p>Whether you need embedded wallets for consumers, agentic wallets for AI, operational wallets for payments, or enterprise key management &mdash; Turnkey has you covered.</p>
+    </div>
+    <div class="carousel-wrapper fade-up">
+      <div class="carousel-track" id="carousel-track">
+
+        <!-- Slide 1: Embedded Consumer, Business, Agentic -->
+        <div class="carousel-slide">
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div>
+            <h3>Embedded Consumer Wallets</h3>
+            <div class="prod-card-label">Embedded Wallets</div>
+            <ul class="prod-card-features">
+              <li><strong>Non-custodial architecture.</strong> Hardware-isolated private keys power non-custodial user wallets.</li>
+              <li><strong>7-minute integration.</strong> Pre-built components and SDKs, with optional API customization.</li>
+              <li><strong>Flexible authentication &amp; recovery.</strong> Secure and user-friendly onboarding and recovery flows.</li>
+              <li><strong>Transaction execution &amp; gas sponsorship.</strong> Complete transaction lifecycle execution and optional gas sponsorship.</li>
+            </ul>
+          </div>
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+            <h3>Embedded Business Wallets</h3>
+            <div class="prod-card-label">Embedded Wallets</div>
+            <ul class="prod-card-features">
+              <li><strong>Instant wallet provisioning.</strong> Programmatic wallet creation with familiar authentication and a white-labeled interface.</li>
+              <li><strong>Access controls.</strong> Role-based permissions and allowlists to limit actions and fund destinations.</li>
+              <li><strong>Programmable approvals.</strong> Transaction approval logic by type, size, or signer count.</li>
+              <li><strong>Automated policy execution.</strong> Scheduled payments, spending caps, and asset limits enforced directly at the policy layer.</li>
+            </ul>
+          </div>
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v4"/><path d="M12 19v4"/><path d="M4.22 4.22l2.83 2.83"/><path d="M16.95 16.95l2.83 2.83"/><path d="M1 12h4"/><path d="M19 12h4"/><path d="M4.22 19.78l2.83-2.83"/><path d="M16.95 7.05l2.83-2.83"/></svg></div>
+            <h3>Agentic Wallets</h3>
+            <div class="prod-card-label">Embedded Wallets</div>
+            <ul class="prod-card-features">
+              <li><strong>Policy-scoped permissions.</strong> Granular policies define what agents can sign or access.</li>
+              <li><strong>Real-time agent execution.</strong> Sub-100ms signing for instant onchain actions.</li>
+              <li><strong>Hardware-backed wallet security.</strong> Private keys stay protected inside secure enclaves.</li>
+              <li><strong>Multichain agent deployment.</strong> One integration covers all major chains.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Slide 2: WaaS, Smart Contract Mgmt, Payment Orchestration -->
+        <div class="carousel-slide">
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div>
+            <h3>Embedded Wallet-as-a-Service</h3>
+            <div class="prod-card-label">Embedded Wallets</div>
+            <ul class="prod-card-features">
+              <li><strong>Ecosystem-scale wallet operations.</strong> Programmatic deployments through automated wallet provisioning.</li>
+              <li><strong>Composable SDKs and primitives.</strong> Customized experiences with SDKs and low-level APIs.</li>
+              <li><strong>Flexible custody architectures.</strong> User, hybrid, or application custody models that can evolve.</li>
+              <li><strong>Hierarchical identity and access.</strong> Custom org management with programmable permissions and policies.</li>
+            </ul>
+          </div>
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg></div>
+            <h3>Smart Contract Management</h3>
+            <div class="prod-card-label">Company Wallets</div>
+            <ul class="prod-card-features">
+              <li><strong>Programmable policy engine.</strong> Rule-based permissions for transfers, sweeps, and contract-specific transactions.</li>
+              <li><strong>Automated liquidity operations.</strong> Programmatic operational wallet rebalancing.</li>
+              <li><strong>Multichain execution.</strong> Sub-100ms transaction signing across chains and high-throughput workflows.</li>
+              <li><strong>API-first wallet governance.</strong> Centralized controls allow orchestration across wallet types.</li>
+            </ul>
+          </div>
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+            <h3>Payment Orchestration</h3>
+            <div class="prod-card-label">Company Wallets</div>
+            <ul class="prod-card-features">
+              <li><strong>Granular access enforcement.</strong> Role-based policies define and enforce onchain actions.</li>
+              <li><strong>High-performance signing.</strong> Sub-100ms signing latency for time-sensitive interactions.</li>
+              <li><strong>Programmatic contract execution.</strong> Controlled signing flows for smart contract operations.</li>
+              <li><strong>Dynamic policy configuration.</strong> Policy management of API permissions, multisig requirements, and workflow controls.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Slide 3: Encryption Key Storage, Enterprise Disaster Recovery -->
+        <div class="carousel-slide">
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1"/></svg></div>
+            <h3>Encryption Key Storage</h3>
+            <div class="prod-card-label">Key Management</div>
+            <ul class="prod-card-features">
+              <li><strong>User-controlled recovery flows.</strong> Encrypted recovery data for client-side storage.</li>
+              <li><strong>Secure key retrieval.</strong> Backup recovery via escrowed decryption material.</li>
+              <li><strong>Flexible compliance models.</strong> Policy-based decryption controls for encrypted credentials.</li>
+              <li><strong>Quorum and audit protection.</strong> Multi-party approvals for high-risk key exports and full visibility into access events.</li>
+            </ul>
+          </div>
+          <div class="prod-card">
+            <div class="prod-card-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></div>
+            <h3>Enterprise Disaster Recovery</h3>
+            <div class="prod-card-label">Key Management</div>
+            <ul class="prod-card-features">
+              <li><strong>End-to-end enclave encryption.</strong> Direct secure enclave encryption to protect key material.</li>
+              <li><strong>Zero-exposure imports.</strong> Client-side private key encryption before infrastructure processing.</li>
+              <li><strong>Quorum-based recovery governance.</strong> Multi-party approval requirements to prevent compromise.</li>
+              <li><strong>Tamper-evident audit logging.</strong> Cryptographically-signed records of events for compliance and forensic review.</li>
+            </ul>
+          </div>
+          <div class="prod-card" style="visibility:hidden;"></div>
+        </div>
+      </div>
+
+      <!-- Carousel Controls -->
+      <div class="carousel-controls">
+        <button class="carousel-btn" id="carousel-prev" disabled>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="carousel-dots">
+          <button class="carousel-dot active" data-slide="0"></button>
+          <button class="carousel-dot" data-slide="1"></button>
+          <button class="carousel-dot" data-slide="2"></button>
+        </div>
+        <button class="carousel-btn" id="carousel-next">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== CASE STUDIES ==================== -->
+<section class="case-studies">
+  <div class="container">
+    <div class="section-header fade-up"><h2>Trusted by the teams building the future of onchain</h2></div>
+    <div class="case-grid">
+      <div class="case-card fade-up">
+        <div class="case-company">Moonshot</div>
+        <div class="case-product">Embedded Consumer Wallets</div>
+        <p>Moonshot built a seamless and secure onboarding process that simplifies wallet creation and signing for millions of users.</p>
+        <div class="case-metrics"><span class="case-metric">1.5M+ wallets</span><span class="case-metric">99.99% uptime</span><span class="case-metric">2 weeks to integrate</span></div>
+        <div class="case-quote">&ldquo;Turnkey has been instrumental to Moonshot&rsquo;s success. We were able to process millions of transactions and offer a stress-free onboarding experience, even when volumes surged.&rdquo;</div>
+      </div>
+      <div class="case-card fade-up fade-up-delay-1">
+        <div class="case-company">Bridge</div>
+        <div class="case-product">Payment Orchestration</div>
+        <p>Bridge uses Turnkey to securely provision and orchestrate high-volume stablecoin transfers across its hot wallet infrastructure without handling private keys.</p>
+        <div class="case-metrics"><span class="case-metric">Acquired by Stripe for $1.1B</span></div>
+        <div class="case-quote">Programmatic company wallet provisioning. Enclave-based signing. Policy-controlled workflows for automated payment orchestration.</div>
+      </div>
+      <div class="case-card fade-up fade-up-delay-2">
+        <div class="case-company">Polymarket</div>
+        <div class="case-product">Smart Contract Management</div>
+        <p>Polymarket securely manages private keys with fine-grained permissions and automates critical security operations for the world&rsquo;s largest prediction market.</p>
+        <div class="case-metrics"><span class="case-metric">Smart contract governance</span><span class="case-metric">Enclave execution</span></div>
+        <div class="case-quote">Platform-wide backend automation consolidated onto Turnkey. Trusted contract execution inside hardware-isolated enclaves.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== HOW IT WORKS ==================== -->
+<section class="how-section">
+  <div class="container">
+    <div class="section-header fade-up"><h2>Get started with Turnkey in three steps</h2></div>
+    <div class="steps">
+      <div class="step fade-up">
+        <div class="step-number">1</div>
+        <h3>Choose Your Authentication Methods</h3>
+        <p>Set up your organization in the Turnkey dashboard and configure how users will authenticate &mdash; email OTP, passkeys, OAuth, or custom flows.</p>
+      </div>
+      <div class="step fade-up fade-up-delay-1">
+        <div class="step-number">2</div>
+        <h3>Integrate Turnkey into Your Application</h3>
+        <p>Use the Turnkey SDK and pre-built components to manage authentication and wallet operations. Go live in as little as 7 minutes.</p>
+      </div>
+      <div class="step fade-up fade-up-delay-2">
+        <div class="step-number">3</div>
+        <h3>Create Wallets and Enable Core Actions</h3>
+        <p>Provision wallets, sign transactions, and enforce policies directly within your application. Scale to millions of wallets with sub-100ms performance.</p>
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:56px;" class="fade-up">
+      <a href="#contact-form" class="btn-primary">Talk to Our Team About Your Integration</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== WHY TEAMS SWITCH ==================== -->
+<section class="switch-section">
+  <div class="container">
+    <div class="section-header fade-up"><h2>Why teams switch to Turnkey</h2></div>
+    <div class="switch-grid">
+      <div class="switch-card fade-up">
+        <h3>Secure Enclaves vs MPC</h3>
+        <div class="switch-row"><div class="switch-label turnkey-label">Turnkey</div><p>All sensitive operations run inside verifiable secure enclaves (TEEs). Private keys are never exposed.</p></div>
+        <div class="switch-row"><div class="switch-label others-label">Others</div><p>Depend on distributed key shares (MPC) or a mix of application-layer controls and hardware isolation.</p></div>
+      </div>
+      <div class="switch-card fade-up fade-up-delay-1">
+        <h3>Sub-100ms vs 10+ Second Latency</h3>
+        <div class="switch-row"><div class="switch-label turnkey-label">Turnkey</div><p>Sub-100ms signing latency with horizontal scaling. 100x faster than MPC-based alternatives.</p></div>
+        <div class="switch-row"><div class="switch-label others-label">Others</div><p>Signing dependent on distributed coordination across infrastructure layers. Often 5+ TPS with 10+ second latency.</p></div>
+      </div>
+      <div class="switch-card fade-up fade-up-delay-2">
+        <h3>Open Source vs Closed Source</h3>
+        <div class="switch-row"><div class="switch-label turnkey-label">Turnkey</div><p>Open-source SDKs with cryptographic attestation. Verifiable security model you can audit yourself.</p></div>
+        <div class="switch-row"><div class="switch-label others-label">Others</div><p>Closed-source SDKs and opaque security models. &ldquo;Security through obscurity.&rdquo;</p></div>
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:48px;" class="fade-up">
+      <a href="#contact-form" class="btn-primary">See How Turnkey Compares</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECURITY & COMPLIANCE (Updated) ==================== -->
+<section class="security-section">
+  <div class="container">
+    <div class="section-header fade-up"><h2>Cryptographic security from first principles</h2></div>
+    <div class="security-grid">
+      <div class="sec-card fade-up">
+        <div class="card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <h3>Non-Custodial</h3>
+        <p>Turnkey is fully non-custodial. Neither Turnkey nor the platform using Turnkey can access, transfer, or manage user assets. Users retain full control of their wallets at all times.</p>
+      </div>
+      <div class="sec-card fade-up fade-up-delay-1">
+        <div class="card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg></div>
+        <h3>Secured by Trusted Hardware</h3>
+        <p>All Turnkey applications and services run in secure enclaves, a type of Trusted Execution Environment (TEE).</p>
+      </div>
+      <div class="sec-card fade-up fade-up-delay-2">
+        <div class="card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+        <h3>Enterprise Grade</h3>
+        <p>From the team that built Coinbase Custody. We&rsquo;re experts in key management so you don&rsquo;t have to be.</p>
+      </div>
+      <div class="sec-card fade-up fade-up-delay-3">
+        <div class="card-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></div>
+        <h3>Verifiable</h3>
+        <p>Turnkey&rsquo;s code can be independently verified, replacing blind trust with cryptographic proof.</p>
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:48px;" class="fade-up">
+      <a href="https://docs.turnkey.com/security/our-approach" class="btn-primary" target="_blank">Learn more</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TESTIMONIALS ==================== -->
+<section class="testimonials">
+  <div class="container">
+    <div class="section-header fade-up"><h2>What our customers say</h2></div>
+    <div class="testimonial-grid">
+      <div class="testimonial-card fade-up">
+        <div class="testimonial-quote">Turnkey has been instrumental to Moonshot&rsquo;s success. We were able to process millions of transactions and offer a stress-free onboarding experience, even when volumes surged.</div>
+        <div class="testimonial-attr"><strong>Moonshot Team</strong> &mdash; Mobile Crypto Trading App</div>
+      </div>
+      <div class="testimonial-card fade-up fade-up-delay-1">
+        <div class="testimonial-quote">Turnkey&rsquo;s novel approach to security ensures end users remain in control of their private keys, while allowing us to create a dramatically better developer experience.</div>
+        <div class="testimonial-attr"><strong>Will</strong> &mdash; Product Lead at Alchemy</div>
+      </div>
+      <div class="testimonial-card fade-up fade-up-delay-2">
+        <div class="testimonial-quote">With Turnkey, we saved at least six months of engineering time, integrated in just a few weeks, and have had perfect uptime since launch. That kind of reliability is rare.</div>
+        <div class="testimonial-attr"><strong>Josh Ben-David</strong> &mdash; CEO at Pass App</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FAQ ==================== -->
+<section class="faq-section">
+  <div class="container">
+    <div class="section-header fade-up"><h2>Frequently Asked Questions</h2></div>
+    <div class="faq-list fade-up">
+      <div class="faq-item"><button class="faq-question">What is Turnkey?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Turnkey is non-custodial wallet infrastructure that makes private key management simple. Built by the team behind Coinbase Custody, Turnkey lets you create wallets, sign transactions, and manage policies through a single API &mdash; all secured by trusted hardware (secure enclaves).</p></div></div>
+      <div class="faq-item"><button class="faq-question">What is wallet-as-a-service?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Wallet-as-a-service (WaaS) is infrastructure that allows platforms to embed white-labeled wallet functionality into their own applications without building key management from scratch. Turnkey&rsquo;s WaaS offering supports ecosystem-scale wallet provisioning, composable SDKs, flexible custody models, and hierarchical access controls.</p></div></div>
+      <div class="faq-item"><button class="faq-question">How does non-custodial wallet infrastructure work?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Non-custodial wallet infrastructure ensures that the infrastructure provider never has access to users&rsquo; private keys. With Turnkey, all private key operations happen inside secure enclaves. Neither Turnkey nor the application using Turnkey can access, transfer, or manage user assets &mdash; users retain full control.</p></div></div>
+      <div class="faq-item"><button class="faq-question">What is the difference between custodial and non-custodial wallets?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>In custodial wallets, a third party holds and manages the private keys on behalf of the user. In non-custodial wallets, the user retains full control of their private keys. Turnkey supports non-custodial, custodial, and shared custody models, giving teams flexibility to choose the right architecture for their use case.</p></div></div>
+      <div class="faq-item"><button class="faq-question">How long does it take to integrate Turnkey?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Most teams can get a basic embedded wallet integration running in as little as 7 minutes using our SDK and quickstart guides. More complex integrations with custom policies and workflows typically take a few days to a couple of weeks.</p></div></div>
+      <div class="faq-item"><button class="faq-question">What blockchains does Turnkey support?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Turnkey is chain-agnostic and supports arbitrary signing, which means it works with any blockchain &mdash; including Ethereum, Solana, Bitcoin, Polygon, and more. You can sign any payload format regardless of the target chain.</p></div></div>
+      <div class="faq-item"><button class="faq-question">What security audits has Turnkey completed?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Turnkey has completed multiple independent security audits from top firms including Trail of Bits, Cure53, Zellic, and Distrust. Turnkey is also SOC 2 Type II certified as of December 2024. All infrastructure runs within secure enclaves with verifiable, open-source code.</p></div></div>
+      <div class="faq-item"><button class="faq-question">Can Turnkey be used for AI agent wallets?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Yes. Turnkey&rsquo;s Agentic Wallets are purpose-built for AI agents that need to transact onchain. You can create non-custodial wallets for agents with policy-scoped permissions, delegated access via API keys, and real-time execution &mdash; so agents can operate autonomously within defined boundaries. Teams building AI-powered trading bots, payment agents, and autonomous onchain workflows use Turnkey to give their agents secure wallet access.</p></div></div>
+      <div class="faq-item"><button class="faq-question">How does pricing work?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Turnkey offers scalable pricing that fits teams of all sizes. You can start building on a free plan and scale as you grow. For enterprise pricing and custom plans, reach out to our sales team through the form on this page.</p></div></div>
+      <div class="faq-item"><button class="faq-question">What is private key management?<svg class="faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button><div class="faq-answer"><p>Private key management is the process of securely generating, storing, and controlling access to cryptographic private keys that authorize blockchain transactions. Turnkey handles this through hardware-backed secure enclaves, ensuring keys are never exposed while giving developers full programmatic control through APIs and policies.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FINAL CTA ==================== -->
+<section class="final-cta">
+  <div class="container">
+    <div class="final-cta-inner fade-up">
+      <h2>Get Started with Turnkey Today</h2>
+      <p>Build secure wallet infrastructure with Turnkey. Our team is here to help you every step of the way.</p>
+      <a href="#contact-form" class="btn-primary">Contact Sales</a>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FOOTER ==================== -->
+<footer class="footer">
+  <div class="container">
+    <div class="footer-copy">&copy; Copyright Turnkey 2026</div>
+    <div class="footer-links">
+      <a href="https://www.turnkey.com/legal/privacy" target="_blank">Privacy Policy</a>
+      <a href="https://www.turnkey.com/legal/terms" target="_blank">Terms of Service</a>
+      <a href="https://www.turnkey.com/legal/cookie-policy" target="_blank">Cookie Policy</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ==================== JAVASCRIPT ==================== -->
+<script>
+// Scroll animation observer
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+}, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+document.querySelectorAll('.fade-up').forEach(el => observer.observe(el));
+
+// Counter animation
+function animateCounter(el) {
+  const target = parseFloat(el.dataset.target);
+  const suffix = el.dataset.suffix || '';
+  const isDecimal = el.dataset.decimal === 'true';
+  const useComma = el.dataset.comma === 'true';
+  const duration = 2000;
+  const start = performance.now();
+  function update(now) {
+    const elapsed = now - start;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    let current = target * eased;
+    if (isDecimal) el.textContent = current.toFixed(1) + suffix;
+    else if (useComma) el.textContent = Math.floor(current).toLocaleString() + suffix;
+    else el.textContent = Math.floor(current) + suffix;
+    if (progress < 1) requestAnimationFrame(update);
+  }
+  requestAnimationFrame(update);
+}
+const counterObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting && !entry.target.dataset.animated) {
+      entry.target.dataset.animated = 'true';
+      animateCounter(entry.target);
+    }
+  });
+}, { threshold: 0.5 });
+document.querySelectorAll('.stat-number').forEach(el => counterObserver.observe(el));
+
+// FAQ accordion
+document.querySelectorAll('.faq-question').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const item = btn.parentElement;
+    const isOpen = item.classList.contains('open');
+    document.querySelectorAll('.faq-item').forEach(i => i.classList.remove('open'));
+    if (!isOpen) item.classList.add('open');
+  });
+});
+
+// Products Carousel
+(function() {
+  const track = document.getElementById('carousel-track');
+  const prevBtn = document.getElementById('carousel-prev');
+  const nextBtn = document.getElementById('carousel-next');
+  const dots = document.querySelectorAll('.carousel-dot');
+  let current = 0;
+  const total = 3;
+
+  function goTo(idx) {
+    current = Math.max(0, Math.min(idx, total - 1));
+    track.style.transform = `translateX(-${current * 100}%)`;
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total - 1;
+    dots.forEach((d, i) => d.classList.toggle('active', i === current));
+  }
+
+  prevBtn.addEventListener('click', () => goTo(current - 1));
+  nextBtn.addEventListener('click', () => goTo(current + 1));
+  dots.forEach(d => d.addEventListener('click', () => goTo(parseInt(d.dataset.slide))));
+
+  // Touch/swipe support
+  let startX = 0;
+  track.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
+  track.addEventListener('touchend', e => {
+    const diff = startX - e.changedTouches[0].clientX;
+    if (Math.abs(diff) > 50) goTo(current + (diff > 0 ? 1 : -1));
+  }, { passive: true });
+})();
+
+// Smooth scroll for anchor links
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+</script>
+
+</body>
+</html>
